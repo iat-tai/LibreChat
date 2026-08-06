@@ -575,6 +575,46 @@ describe('definitions.ts', () => {
         expect(getItemDef?.description).toBe('Get a specific item');
       });
 
+      it('hides Host-managed attachment parameters from MCP definitions exposed to the model', async () => {
+        const toolName = 'edit_image_mcp_images';
+        mockGetOrFetchMCPServerTools.mockResolvedValue({
+          [toolName]: {
+            function: {
+              name: toolName,
+              description: 'Edit an attached image',
+              parameters: {
+                type: 'object',
+                properties: {
+                  prompt: { type: 'string' },
+                  images: { type: 'array', items: { type: 'object' }, minItems: 1 },
+                },
+                required: ['prompt', 'images'],
+              },
+              mcpAttachmentSpec: {
+                param: 'images',
+                accept: ['image/*'],
+                required: true,
+                minItems: 1,
+              },
+            },
+          },
+        });
+
+        const result = await loadToolDefinitions(
+          { userId: 'user-123', agentId: 'agent-123', tools: [toolName] },
+          {
+            getOrFetchMCPServerTools: mockGetOrFetchMCPServerTools,
+            isBuiltInTool: mockIsBuiltInTool,
+          },
+        );
+        const definition = result.toolDefinitions.find((tool) => tool.name === toolName);
+
+        expect(definition?.parameters?.properties).toHaveProperty('prompt');
+        expect(definition?.parameters?.properties).not.toHaveProperty('images');
+        expect(definition?.parameters?.required).toEqual(['prompt']);
+        expect(definition?.description).toMatch(/supplied automatically by LibreChat/);
+      });
+
       it('union-flattens MCP tool schemas for Google, but preserves unions otherwise', async () => {
         const mockServerTools = {
           issue_write_mcp_github: {

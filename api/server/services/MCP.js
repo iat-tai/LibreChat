@@ -33,6 +33,10 @@ const {
   hasRuntimeUrlPlaceholders,
   containsGraphTokenPlaceholder,
   isOAuthServer,
+  injectMCPAttachments,
+  removeMCPAttachmentParam,
+  appendMCPAttachmentDescription,
+  createMCPFileDownloadURL,
 } = require('@librechat/api');
 const {
   Time,
@@ -1004,10 +1008,11 @@ function createToolInstance({
   jobCreatedAt,
 }) {
   /** @type {LCTool} */
-  const { description, parameters } = toolDefinition;
+  const { description, parameters, mcpAttachmentSpec } = toolDefinition;
   const isGoogle = capturedProvider === Providers.VERTEXAI || capturedProvider === Providers.GOOGLE;
 
-  let schema = parameters ? normalizeJsonSchema(resolveJsonSchemaRefs(parameters)) : null;
+  const modelParameters = removeMCPAttachmentParam(parameters, mcpAttachmentSpec);
+  let schema = modelParameters ? normalizeJsonSchema(resolveJsonSchemaRefs(modelParameters)) : null;
 
   if (schema && isGoogle) {
     // Gemini/Vertex AI accept only a subset of JSON Schema; sanitize so MCP tools with
@@ -1081,17 +1086,34 @@ function createToolInstance({
       const customUserVars =
         config?.configurable?.userMCPAuthMap?.[`${Constants.mcp_prefix}${serverName}`];
 
+      const requestBody = config?.configurable?.requestBody ?? capturedRequestBody;
+      const tenantId = effectiveUser?.tenantId ?? getTenantId();
+      const enrichedToolArguments = await injectMCPAttachments({
+        toolArguments,
+        spec: mcpAttachmentSpec,
+        requestFiles: requestBody?.files,
+        userId,
+        tenantId,
+        getFiles: db.getFiles,
+        createDownloadUrl: (file) =>
+          createMCPFileDownloadURL({
+            fileId: file.file_id,
+            userId,
+            tenantId,
+          }),
+      });
+
       const result = await mcpManager.callTool({
         serverName,
         serverConfig: capturedServerConfig,
         toolName,
         provider,
-        toolArguments,
+        toolArguments: enrichedToolArguments,
         options: {
           signal: derivedSignal,
         },
         user: effectiveUser,
-        requestBody: config?.configurable?.requestBody ?? capturedRequestBody,
+        requestBody,
         requestScopedConnections:
           config?.configurable?.requestScopedConnections ?? capturedRequestScopedConnections,
         customUserVars,
@@ -1158,7 +1180,7 @@ function createToolInstance({
   const toolInstance = tool(_call, {
     schema,
     name: normalizedToolKey,
-    description: description || '',
+    description: appendMCPAttachmentDescription(description, mcpAttachmentSpec) || '',
     responseFormat: AgentConstants.CONTENT_AND_ARTIFACT,
   });
   toolInstance.mcp = true;
@@ -1173,7 +1195,7 @@ function createToolInstance({
     : true;
   // On Google/Vertex, propagate the union-flattened schema so definitions extracted
   // from this instance don't reach the Gemini converter with unsupported unions.
-  toolInstance.mcpJsonSchema = isGoogle ? schema : parameters;
+  toolInstance.mcpJsonSchema = mcpAttachmentSpec ? schema : isGoogle ? schema : parameters;
   return toolInstance;
 }
 

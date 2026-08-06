@@ -2,12 +2,14 @@ import { logger } from '@librechat/data-schemas';
 import { Constants, normalizeServerName } from 'librechat-data-provider';
 import type { JsonSchemaType } from '@librechat/agents';
 import type { LCAvailableTools, LCFunctionTool, ParsedServerConfig } from './types';
+import { getMCPAttachmentSpec } from './attachments';
 import { requiresEphemeralUserConnection } from './utils';
 
 export interface MCPToolInput {
   name: string;
   description?: string;
   inputSchema?: JsonSchemaType;
+  _meta?: Record<string, unknown>;
 }
 
 export interface MCPToolCacheDeps {
@@ -106,12 +108,14 @@ export function createMCPToolCacheService(deps: MCPToolCacheDeps): MCPToolCacheS
       const keyServerName = normalizeServerName(serverName);
       for (const tool of tools) {
         const name = `${tool.name}${mcpDelimiter}${keyServerName}`;
+        const mcpAttachmentSpec = getMCPAttachmentSpec(tool);
         const entry: LCFunctionTool = {
           type: 'function',
           ['function']: {
             name,
             description: tool.description ?? '',
             parameters: tool.inputSchema ?? ({ type: 'object', properties: {} } as JsonSchemaType),
+            ...(mcpAttachmentSpec ? { mcpAttachmentSpec } : {}),
           },
         };
         serverTools[name] = entry;

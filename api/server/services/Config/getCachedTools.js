@@ -8,7 +8,7 @@ const ToolCacheKeys = {
   /** Global tools available to all users */
   GLOBAL: 'tools:global',
   /** MCP tools cached by user ID and server name */
-  MCP_SERVER: (userId, serverName) => `tools:mcp:${userId}:${serverName}`,
+  MCP_SERVER: (userId, serverName) => `tools:mcp:v2:${userId}:${serverName}`,
 };
 
 /**

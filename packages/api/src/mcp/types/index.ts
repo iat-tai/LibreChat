@@ -19,6 +19,7 @@ import type {
 import type { SearchResultData, UIResource, TPlugin } from 'librechat-data-provider';
 import type { TokenMethods, IUser } from '@librechat/data-schemas';
 import type { LCTool } from '@librechat/agents';
+import type { MCPAttachmentSpec } from '~/mcp/attachments';
 import type { OboTokenResolver, OboTrustChecker } from '~/mcp/oauth/obo';
 import type { GraphTokenResolver } from '~/utils/graph';
 import type { FlowStateManager } from '~/flow/manager';
@@ -48,7 +49,7 @@ export interface MCPResource {
 
 export interface LCFunctionTool {
   type: 'function';
-  ['function']: LCTool;
+  ['function']: LCTool & { mcpAttachmentSpec?: MCPAttachmentSpec };
 }
 
 export type LCAvailableTools = Record<string, LCFunctionTool>;

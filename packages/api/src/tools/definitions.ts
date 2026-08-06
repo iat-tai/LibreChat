@@ -14,7 +14,9 @@ import {
 } from 'librechat-data-provider';
 import type { LCToolRegistry, JsonSchemaType, LCTool, GenericTool } from '@librechat/agents';
 import type { AgentToolOptions } from 'librechat-data-provider';
+import type { MCPAttachmentSpec } from '~/mcp/attachments';
 import type { ToolDefinition } from './classification';
+import { appendMCPAttachmentDescription, removeMCPAttachmentParam } from '~/mcp/attachments';
 import { resolveJsonSchemaRefs, normalizeJsonSchema, sanitizeGeminiSchema } from '~/mcp/zod';
 import { buildToolClassification } from './classification';
 import { getToolDefinition } from './registry/definitions';
@@ -26,6 +28,7 @@ export interface MCPServerTool {
     name?: string;
     description?: string;
     parameters?: JsonSchemaType;
+    mcpAttachmentSpec?: MCPAttachmentSpec;
   };
 }
 
@@ -133,11 +136,16 @@ export async function loadToolDefinitions(
   const isGoogle = provider === Providers.GOOGLE || provider === Providers.VERTEXAI;
 
   /** Normalizes MCP tool params, additionally union-flattening for the Gemini/Vertex path. */
-  const buildMcpParameters = (mcpParams?: JsonSchemaType): JsonSchemaType | undefined => {
+  const buildMcpParameters = (
+    mcpParams?: JsonSchemaType,
+    attachmentSpec?: MCPAttachmentSpec,
+  ): JsonSchemaType | undefined => {
     if (!mcpParams) {
       return undefined;
     }
-    const normalized = normalizeJsonSchema(resolveJsonSchemaRefs(mcpParams));
+    const normalized = normalizeJsonSchema(
+      resolveJsonSchemaRefs(removeMCPAttachmentParam(mcpParams, attachmentSpec) ?? mcpParams),
+    );
     return isGoogle ? sanitizeGeminiSchema(normalized) : normalized;
   };
 
@@ -264,8 +272,14 @@ export async function loadToolDefinitions(
         if (toolDef?.function) {
           mcpToolDefs.push({
             name: actualToolName,
-            description: toolDef.function.description || undefined,
-            parameters: buildMcpParameters(toolDef.function.parameters),
+            description: appendMCPAttachmentDescription(
+              toolDef.function.description || undefined,
+              toolDef.function.mcpAttachmentSpec,
+            ),
+            parameters: buildMcpParameters(
+              toolDef.function.parameters,
+              toolDef.function.mcpAttachmentSpec,
+            ),
             serverName,
           });
           resolvedMCPToolCount++;
@@ -278,8 +292,14 @@ export async function loadToolDefinitions(
     if (toolDef?.function) {
       mcpToolDefs.push({
         name: toolName,
-        description: toolDef.function.description || undefined,
-        parameters: buildMcpParameters(toolDef.function.parameters),
+        description: appendMCPAttachmentDescription(
+          toolDef.function.description || undefined,
+          toolDef.function.mcpAttachmentSpec,
+        ),
+        parameters: buildMcpParameters(
+          toolDef.function.parameters,
+          toolDef.function.mcpAttachmentSpec,
+        ),
         serverName,
       });
       resolvedMCPToolCount++;

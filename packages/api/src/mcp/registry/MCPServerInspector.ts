@@ -11,6 +11,7 @@ import {
 } from '~/mcp/utils';
 import { isMCPDomainAllowed, extractMCPServerDomain } from '~/auth/domain';
 import { normalizeJsonSchema, resolveJsonSchemaRefs } from '~/mcp/zod';
+import { getMCPAttachmentSpec } from '~/mcp/attachments';
 import { MCPConnectionFactory } from '~/mcp/MCPConnectionFactory';
 import { MCPDomainNotAllowedError } from '~/mcp/errors';
 import { detectOAuthRequirement } from '~/mcp/oauth';
@@ -186,6 +187,10 @@ export class MCPServerInspector {
     const keyServerName = normalizeServerName(serverName);
     tools.forEach((tool) => {
       const name = `${tool.name}${Constants.mcp_delimiter}${keyServerName}`;
+      const mcpAttachmentSpec = getMCPAttachmentSpec({
+        inputSchema: tool.inputSchema as JsonSchemaType,
+        _meta: tool._meta,
+      });
       toolFunctions[name] = {
         type: 'function',
         ['function']: {
@@ -198,6 +203,7 @@ export class MCPServerInspector {
           parameters: normalizeJsonSchema(
             resolveJsonSchemaRefs(tool.inputSchema as Record<string, unknown>),
           ) as JsonSchemaType,
+          ...(mcpAttachmentSpec ? { mcpAttachmentSpec } : {}),
         },
       };
     });

@@ -95,6 +95,41 @@ describe('createMCPToolCacheService', () => {
       });
     });
 
+    it('retains only the normalized attachment bridge specification from MCP metadata', async () => {
+      const deps = createMockDeps();
+      const { updateMCPServerTools } = createMCPToolCacheService(deps);
+      const tools: MCPToolInput[] = [
+        {
+          name: 'edit_image',
+          inputSchema: {
+            type: 'object',
+            properties: {
+              prompt: { type: 'string' },
+              images: { type: 'array', items: { type: 'object' }, minItems: 1 },
+            },
+            required: ['prompt', 'images'],
+          },
+          _meta: {
+            'openai/fileParams': ['images'],
+            'tai/attachmentParams': ['images'],
+            'tai/attachmentAccept': ['image/*'],
+            untrusted: { nested: 'value' },
+          },
+        },
+      ];
+
+      const result = await updateMCPServerTools({ userId: 'u1', serverName: 'images', tools });
+      const key = `edit_image${Constants.mcp_delimiter}images`;
+
+      expect(result[key]['function'].mcpAttachmentSpec).toEqual({
+        param: 'images',
+        accept: ['image/*'],
+        required: true,
+        minItems: 1,
+      });
+      expect(result[key]['function']).not.toHaveProperty('_meta');
+    });
+
     it('builds tool names without caching when the resolved config is request-scoped', async () => {
       const deps = createMockDeps({
         getServerConfig: jest.fn().mockResolvedValue(requestScopedConfig),

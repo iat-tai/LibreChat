@@ -81,6 +81,7 @@ jest.mock('~/models', () => ({
   updateToken: jest.fn(),
   deleteTokens: jest.fn(),
   getRoleByName: jest.fn(),
+  getFiles: jest.fn(),
 }));
 
 jest.mock('./Tools/mcp', () => ({
@@ -2029,6 +2030,128 @@ describe('User parameter passing tests', () => {
           requestBody,
         }),
       );
+    });
+
+    it('should inject owned current-message images into declared MCP attachment parameters', async () => {
+      const mockUser = {
+        id: 'image-user',
+        email: 'captured@example.com',
+        role: 'USER',
+        tenantId: 'tenant-1',
+      };
+      const requestBody = { files: [{ file_id: 'image-1', filepath: '/forged/path' }] };
+      const mockRes = { write: jest.fn(), flush: jest.fn() };
+      const { getRoleByName, getFiles } = require('~/models');
+      getRoleByName.mockResolvedValue({
+        permissions: {
+          [PermissionTypes.MCP_SERVERS]: {
+            [Permissions.USE]: true,
+          },
+        },
+      });
+      getFiles.mockResolvedValue([
+        {
+          file_id: 'image-1',
+          filename: 'photo.png',
+          filepath: '/images/image-user/photo.png',
+          source: 'local',
+          type: 'image/png',
+          user: 'image-user',
+          tenantId: 'tenant-1',
+        },
+      ]);
+
+      const mockCallTool = jest.fn().mockResolvedValue(['ok', null]);
+      mockGetMCPManager.mockReturnValue({ callTool: mockCallTool });
+      const previousSecret = process.env.JWT_SECRET;
+      const previousBaseUrl = process.env.MCP_FILE_BASE_URL;
+      process.env.JWT_SECRET = 'mcp-attachment-test-secret';
+      process.env.MCP_FILE_BASE_URL = 'https://chat.example.com';
+
+      try {
+        const mcpTool = await createMCPTool({
+          res: mockRes,
+          user: mockUser,
+          requestBody,
+          toolKey: `edit-image${D}test-server`,
+          provider: 'openai',
+          userMCPAuthMap: {},
+          availableTools: {
+            [`edit-image${D}test-server`]: {
+              function: {
+                description: 'Edit an image',
+                parameters: {
+                  type: 'object',
+                  properties: {
+                    prompt: { type: 'string' },
+                    images: { type: 'array', items: { type: 'object' }, minItems: 1 },
+                  },
+                  required: ['prompt', 'images'],
+                },
+                mcpAttachmentSpec: {
+                  param: 'images',
+                  accept: ['image/*'],
+                  required: true,
+                  minItems: 1,
+                },
+              },
+            },
+          },
+        });
+
+        await expect(
+          mcpTool.invoke(
+            { prompt: 'remove background' },
+            {
+              configurable: { user: mockUser },
+              metadata: {
+                provider: 'openai',
+                thread_id: 'thread-1',
+                run_id: 'run-1',
+              },
+              toolCall: {},
+            },
+          ),
+        ).resolves.toBe('ok');
+
+        expect(getFiles).toHaveBeenCalledWith(
+          {
+            file_id: { $in: ['image-1'] },
+            user: 'image-user',
+            tenantId: 'tenant-1',
+          },
+          null,
+          expect.any(Object),
+        );
+        expect(mockCallTool).toHaveBeenCalledWith(
+          expect.objectContaining({
+            toolArguments: {
+              prompt: 'remove background',
+              images: [
+                expect.objectContaining({
+                  file_id: 'image-1',
+                  file_name: 'photo.png',
+                  mime_type: 'image/png',
+                  download_url: expect.stringMatching(
+                    /^https:\/\/chat\.example\.com\/api\/files\/mcp\/image-1\?token=/,
+                  ),
+                }),
+              ],
+            },
+          }),
+        );
+      } finally {
+        if (previousSecret == null) {
+          delete process.env.JWT_SECRET;
+        } else {
+          process.env.JWT_SECRET = previousSecret;
+        }
+        if (previousBaseUrl == null) {
+          delete process.env.MCP_FILE_BASE_URL;
+        } else {
+          process.env.MCP_FILE_BASE_URL = previousBaseUrl;
+        }
+      }
     });
   });
 

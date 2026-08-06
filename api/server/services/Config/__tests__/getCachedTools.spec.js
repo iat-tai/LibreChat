@@ -22,7 +22,7 @@ describe('getCachedTools', () => {
   describe('ToolCacheKeys.MCP_SERVER', () => {
     it('should generate cache keys that include userId', () => {
       const key = ToolCacheKeys.MCP_SERVER('user123', 'github');
-      expect(key).toBe('tools:mcp:user123:github');
+      expect(key).toBe('tools:mcp:v2:user123:github');
     });
   });
 

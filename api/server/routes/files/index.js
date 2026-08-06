@@ -7,10 +7,13 @@ const {
   uaParser,
   checkBan,
 } = require('~/server/middleware');
-const { restoreTenantContextFromReq } = require('@librechat/api');
+const { restoreTenantContextFromReq, createMCPFileDownloadHandler } = require('@librechat/api');
 const { avatar: asstAvatarRouter } = require('~/server/routes/assistants/v1');
 const { avatar: agentAvatarRouter } = require('~/server/routes/agents/v1');
 const { createMulterInstance } = require('./multer');
+const { getStrategyFunctions } = require('~/server/services/Files/strategies');
+const { getAppConfig } = require('~/server/services/Config');
+const db = require('~/models');
 
 const files = require('./files');
 const images = require('./images');
@@ -19,6 +22,14 @@ const speech = require('./speech');
 
 const initialize = async () => {
   const router = express.Router();
+  router.get(
+    '/mcp/:file_id',
+    createMCPFileDownloadHandler({
+      getFiles: db.getFiles,
+      getStrategyFunctions,
+      getAppConfig: ({ userId, tenantId }) => getAppConfig({ userId, tenantId }),
+    }),
+  );
   router.use(requireJwtAuth);
   router.use(configMiddleware);
   router.use(checkBan);
