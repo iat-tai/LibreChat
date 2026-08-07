@@ -2103,7 +2103,14 @@ describe('User parameter passing tests', () => {
           mcpTool.invoke(
             { prompt: 'remove background' },
             {
-              configurable: { user: mockUser },
+              configurable: {
+                user: mockUser,
+                requestBody: {
+                  messageId: 'response-1',
+                  conversationId: 'conversation-1',
+                  parentMessageId: 'parent-1',
+                },
+              },
               metadata: {
                 provider: 'openai',
                 thread_id: 'thread-1',
@@ -2125,6 +2132,12 @@ describe('User parameter passing tests', () => {
         );
         expect(mockCallTool).toHaveBeenCalledWith(
           expect.objectContaining({
+            requestBody: expect.objectContaining({
+              files: requestBody.files,
+              messageId: 'response-1',
+              conversationId: 'conversation-1',
+              parentMessageId: 'parent-1',
+            }),
             toolArguments: {
               prompt: 'remove background',
               images: [

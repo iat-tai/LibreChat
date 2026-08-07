@@ -1032,6 +1032,16 @@ function createToolInstance({
 
   const normalizedToolKey = `${toolName}${Constants.mcp_delimiter}${normalizeServerName(serverName)}`;
 
+  const getRequestBody = (runtimeRequestBody) => {
+    if (!capturedRequestBody || typeof capturedRequestBody !== 'object') {
+      return runtimeRequestBody;
+    }
+    if (!runtimeRequestBody || typeof runtimeRequestBody !== 'object') {
+      return capturedRequestBody;
+    }
+    return { ...capturedRequestBody, ...runtimeRequestBody };
+  };
+
   /** @type {(toolArguments: Object | string, config?: GraphRunnableConfig) => Promise<unknown>} */
   const _call = async (toolArguments, config) => {
     const effectiveUser = config?.configurable?.user ?? capturedUser;
@@ -1086,7 +1096,7 @@ function createToolInstance({
       const customUserVars =
         config?.configurable?.userMCPAuthMap?.[`${Constants.mcp_prefix}${serverName}`];
 
-      const requestBody = config?.configurable?.requestBody ?? capturedRequestBody;
+      const requestBody = getRequestBody(config?.configurable?.requestBody);
       const tenantId = effectiveUser?.tenantId ?? getTenantId();
       const enrichedToolArguments = await injectMCPAttachments({
         toolArguments,

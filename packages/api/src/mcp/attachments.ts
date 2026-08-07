@@ -326,7 +326,7 @@ function getTokenSecret(secret?: string): string {
 export function createMCPFileToken(
   claims: MCPFileTokenClaims,
   secret?: string,
-  expiresInSeconds = MCP_FILE_TOKEN_TTL_SECONDS,
+  expiresInSeconds: number = MCP_FILE_TOKEN_TTL_SECONDS,
 ): string {
   return jwt.sign(
     {
